@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -19,11 +20,67 @@ jobs:
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: https://ttezer.github.io/RoadLint-Monitor/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
           path: .
+
+      # Pages can finalize the artifact before its Actions metadata is visible
+      # to deploy-pages. Wait for the current run's artifact before deploying.
+      - name: Wait for Pages artifact registration
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            artifact_count="$(gh api \
+              --header 'Accept: application/vnd.github+json' \
+              "/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100" \
+              --jq '[.artifacts[] | select(.name == "github-pages" and .expired == false)] | length')"
+            if [ "$artifact_count" -gt 0 ]; then
+              echo "Pages artifact is visible after ${attempt} attempt(s)."
+              exit 0
+            fi
+            echo "Pages artifact is not visible yet; retrying in 5 seconds (${attempt}/12)."
+            sleep 5
+          done
+          echo "Pages artifact was uploaded but did not become visible to the Actions API."
+          exit 1
+
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        continue-on-error: true
+
+      - name: Retry Pages deployment
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 15
+
+      - id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        continue-on-error: true
+
+      - name: Back off before final Pages deployment retry
+        if: steps.deployment.outcome == 'failure' && steps.deployment-retry.outcome == 'failure'
+        run: sleep 30
+
+      - id: deployment-final-retry
+        if: steps.deployment.outcome == 'failure' && steps.deployment-retry.outcome == 'failure'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+        continue-on-error: true
+
+      - name: Verify Pages deployment
+        if: always()
+        env:
+          FIRST_OUTCOME: ${{ steps.deployment.outcome }}
+          SECOND_OUTCOME: ${{ steps.deployment-retry.outcome }}
+          FINAL_OUTCOME: ${{ steps.deployment-final-retry.outcome }}
+        run: |
+          if [ "$FIRST_OUTCOME" = "success" ] || [ "$SECOND_OUTCOME" = "success" ] || [ "$FINAL_OUTCOME" = "success" ]; then
+            echo "RoadLint Monitor Pages deployment succeeded."
+            exit 0
+          fi
+          echo "All RoadLint Monitor Pages deployment attempts failed."
+          exit 1
