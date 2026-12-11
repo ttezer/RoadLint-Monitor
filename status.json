@@ -3,9 +3,9 @@
   "mode": "scheduled-snapshot",
   "source_id": "wsdot",
   "source_url": "https://wzdx.wsdot.wa.gov/api/v4/WorkZoneFeed",
-  "published_at": "2026-12-10T10:51:57.035192+00:00",
+  "published_at": "2026-12-11T04:02:45.370745+00:00",
   "available": true,
-  "sha256": "83ab7383dd0cf85942e008027de856bfb6d3114081fc10bf69e3fa1637a48cfa",
-  "fetched_at": "2026-12-10T10:51:56.934612+00:00",
-  "feature_count": 388
+  "sha256": "f4ee8f008d21ed0eca25a00cb506a2899c7a6e9e620b658eb71c4bb1fa7d6ff6",
+  "fetched_at": "2026-12-11T04:02:45.307398+00:00",
+  "feature_count": 393
 }
